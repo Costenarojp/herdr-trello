@@ -165,8 +165,8 @@ Applications/Power-Ups, "herdr Trello") and generate a new one.
    it. The gallery copy holds only the mod, and the `trello` CLI and its
    skill live in this repo:
    ```bash
-   git clone https://github.com/Costenarojp/plugin-trello
-   cd plugin-trello && npm link          # puts `trello` on the PATH
+   git clone https://github.com/Costenarojp/herdr-trello
+   cd herdr-trello && npm link          # puts `trello` on the PATH
    ```
    If `npm link` is not an option, add a `trello` shim to a folder on the
    PATH that runs `node <clone>/bin/trello.js` with the arguments. For

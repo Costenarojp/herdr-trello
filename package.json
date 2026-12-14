@@ -1,5 +1,5 @@
 {
-  "name": "herdr-plugin-trello",
+  "name": "herdr-trello",
   "version": "0.1.0",
   "description": "Trello plugin for herdr: board pane for people, CLI for agents",
   "type": "module",

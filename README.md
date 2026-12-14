@@ -1,4 +1,4 @@
-# plugin-trello
+# herdr-trello
 
 ![Trello in Herdr](preview.png)
 
@@ -22,7 +22,7 @@ Requires Node 18 or newer. No dependencies.
 
 ### From the gallery (the easy way)
 
-At herdr.dev/mods, open the **trello** mod and ask Herdr's agent to add it, for example: *"add the mod https://github.com/Costenarojp/plugin-trello"*.
+At herdr.dev/mods, open the **trello** mod and ask Herdr's agent to add it, for example: *"add the mod https://github.com/Costenarojp/herdr-trello"*.
 
 The agent:
 
@@ -65,8 +65,8 @@ To pick the board every new tab opens on, add `TRELLO_BOARD=<board name, shortLi
 The gallery copies only the mod. The CLI and the skill live in this repository (Node 18 or newer, no dependencies):
 
 ```bash
-git clone https://github.com/Costenarojp/plugin-trello
-cd plugin-trello
+git clone https://github.com/Costenarojp/herdr-trello
+cd herdr-trello
 npm link                 # puts the trello command on the PATH
 trello config            # should show the key and the token as "set"
 trello boards
@@ -77,7 +77,7 @@ Without `npm link`, add a shim to a folder that is already on the PATH:
 ```bat
 :: trello.cmd
 @echo off
-node "C:\path\to\plugin-trello\bin\trello.js" %*
+node "C:\path\to\herdr-trello\bin\trello.js" %*
 ```
 
 Skill for Claude Code: copy or link `skills/trello` to `~/.claude/skills/trello`. Other agents can read `skills/trello/SKILL.md` as their instructions.
@@ -145,7 +145,7 @@ Outside herdr, `trello board [board]` opens the same pane in any terminal (Power
 Install it:
 
 ```bash
-herdr plugin install Costenarojp/plugin-trello      # or, from a clone: herdr plugin link <path to the clone>
+herdr plugin install Costenarojp/herdr-trello      # or, from a clone: herdr plugin link <path to the clone>
 ```
 
 Open it with `herdr plugin pane open --plugin trello --entrypoint board`, or bind a key to it in herdr's `config.toml` (`~/.config/herdr/config.toml`, `%APPDATA%\herdr\config.toml` on Windows) and run `herdr server reload-config`:
