@@ -3,9 +3,11 @@
 // Run `trello help` for the commands.
 
 import { createInterface } from "node:readline/promises";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { loadConfig, saveConfig, isApiKey, authorizeUrl, missingCredentialsMessage } from "../src/config.js";
 import { Trello, TrelloError, cardRef, findList, findOne, parseDue } from "../src/trello.js";
 import { formatCard, formatCardLine, formatDue, localDateTime } from "../src/format.js";
@@ -58,6 +60,8 @@ Write:
   attach  <card> <file|url>... [--name N]
                                  Upload files (screenshots, logs) or attach links
 
+  board [B]                      Open the interactive board in this terminal
+                                 (for people: arrows, Enter, ? for the keys)
   login [--reset]                Set up credentials interactively
   config                         Show where credentials are read from
 
@@ -107,6 +111,22 @@ async function main() {
 
   if (command === "login") {
     await login(config, opts);
+    return;
+  }
+
+  // The interactive board (src/board-pane.js) in this terminal. It asks for
+  // the credentials itself when they are missing.
+  if (command === "board") {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+      throw new TrelloError("trello board is interactive and needs a terminal. Agents and scripts: use trello cards / trello card.");
+    }
+    const ref = rest.join(" ") || opts.board;
+    const pane = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "board-pane.js");
+    const r = spawnSync(process.execPath, [pane], {
+      stdio: "inherit",
+      env: ref ? { ...process.env, TRELLO_BOARD: ref } : process.env,
+    });
+    process.exitCode = r.status ?? 1;
     return;
   }
 

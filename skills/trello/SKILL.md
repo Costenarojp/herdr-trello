@@ -9,6 +9,10 @@ The `trello` CLI (from the herdr Trello plugin) talks to Trello with the
 user's credentials. Every command prints readable text; add `--json` for
 the raw data.
 
+`trello board` is the interactive board for the user's own terminal: don't
+run it (it needs a TTY and refuses without one). If the user asks how to
+see the board, tell them to run `trello board` themselves.
+
 ## Read
 
 ```bash

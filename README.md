@@ -104,6 +104,7 @@ CLI:
 
 ```bash
 trello login
+trello board [B]             # the interactive board in this terminal (see "The terminal pane")
 trello boards
 trello cards [--board B] [--list L]
 trello card <card>
@@ -139,6 +140,8 @@ For the herdr terminal app ([herdrdev/herdr](https://github.com/herdrdev/herdr))
 - in the card you also edit the description in your editor (`$VISUAL`, `$EDITOR`, else Notepad on Windows and nano or vi elsewhere), tick and add checklist items, add and remove labels and members, set the due date and open attachments (images are downloaded first, as `trello attachments` does);
 - the board reloads every minute, and without credentials it walks you through connecting your account, like the mod.
 
+Outside herdr, `trello board [board]` opens the same pane in any terminal (PowerShell, Windows Terminal, a Herdr desktop tab): only **send to an agent** needs herdr.
+
 Install it:
 
 ```bash
@@ -172,4 +175,4 @@ Keys (`?` or F1 shows them in the pane):
 | `b` / `r` / `o` | boards / reload / browser | | |
 | `L` / `q` | connect an account / quit | | |
 
-The pane is tested in a real terminal (navigation, the card view, the filter, the board picker, the help), but not yet inside herdr itself.
+The pane is tested in a real terminal, also through `trello board` (navigation, the card view, the filter, the board picker, the help), but not yet inside herdr itself.
