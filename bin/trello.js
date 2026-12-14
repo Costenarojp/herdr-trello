@@ -27,7 +27,12 @@ Read:
   members [--board B]            Members of a board
 
 Write:
-  comment <card> <text>          Add a comment to a card
+  comment <card> <text | --file F>        Add a comment to a card
+  edit-comment   <card> <comment> <text | --file F>
+                                 Replace the text of one of your comments
+  delete-comment <card> <comment>         Delete one of your comments
+                                 (<comment> is its id, shown by \`card\`,
+                                 or last: your newest comment on the card)
   move    <card> <list>          Move a card to another list of its board
   create  <list> <name> [--board B] [--desc D]   Create a card
   edit    <card> [--name N] [--desc D | --desc-file F]
@@ -210,9 +215,42 @@ async function main() {
 
     case "comment": {
       const [ref, ...words] = rest;
-      if (!ref || !words.length) throw new TrelloError("Usage: trello comment <card> <text>");
-      const r = await trello.comment(cardRef(ref), words.join(" "));
-      print(opts.json, r, () => "Comment added.");
+      const text = textArg(words, opts);
+      if (!ref || !text) throw new TrelloError("Usage: trello comment <card> <text | --file F>");
+      const r = await trello.comment(cardRef(ref), text);
+      print(opts.json, r, () => `Comment added [${r.id}].`);
+      break;
+    }
+
+    case "edit-comment":
+    case "delete-comment": {
+      const [ref, commentRef, ...words] = rest;
+      const editing = command === "edit-comment";
+      const text = editing ? textArg(words, opts) : "";
+      if (!ref || !commentRef || (editing && !text)) {
+        throw new TrelloError(editing
+          ? "Usage: trello edit-comment <card> <comment-id|last> <text | --file F>"
+          : "Usage: trello delete-comment <card> <comment-id|last>");
+      }
+      const c = await trello.card(cardRef(ref));
+      const comments = (c.actions ?? []).filter((a) => a.type === "commentCard");
+      let a;
+      if (commentRef.toLowerCase() === "last") {
+        // Trello only lets you change your own comments: "last" is your newest one.
+        const me = await trello.me();
+        a = comments.find((x) => x.idMemberCreator === me.id);
+        if (!a) throw new TrelloError(`You have no comments on "${c.name}".`);
+      } else {
+        a = comments.find((x) => x.id === commentRef);
+        if (!a) throw new TrelloError(`Comment not found on "${c.name}": ${commentRef} (\`trello card ${c.shortLink}\` shows the ids)`);
+      }
+      if (editing) {
+        const r = await trello.editComment(c.id, a.id, text);
+        print(opts.json, r, () => `Comment edited [${a.id}] on "${c.name}".`);
+      } else {
+        await trello.deleteComment(c.id, a.id);
+        print(opts.json, { deleted: a.id }, () => `Comment deleted [${a.id}] from "${c.name}".`);
+      }
       break;
     }
 
@@ -408,6 +446,13 @@ async function main() {
     default:
       throw new TrelloError(`Unknown command: ${command}\n\n${HELP}`);
   }
+}
+
+// Text from the arguments or from --file (a path, or - for stdin), not both.
+function textArg(words, opts) {
+  if (opts.file !== undefined && words.length) throw new TrelloError("Give the text or --file, not both.");
+  if (opts.file !== undefined) return readFileSync(opts.file === "-" ? 0 : opts.file, "utf8").trim();
+  return words.join(" ");
 }
 
 // "none" clears the date; a date alone is noon local time, so it stays on

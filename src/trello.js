@@ -124,6 +124,14 @@ export class Trello {
     return this.post(`/cards/${cardRef}/actions/comments`, { text });
   }
 
+  editComment(cardId, actionId, text) {
+    return this.put(`/cards/${cardId}/actions/${actionId}/comments`, { text });
+  }
+
+  deleteComment(cardId, actionId) {
+    return this.del(`/cards/${cardId}/actions/${actionId}/comments`);
+  }
+
   moveCard(cardRef, listId) {
     return this.put(`/cards/${cardRef}`, { idList: listId });
   }

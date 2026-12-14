@@ -55,7 +55,8 @@ export function formatCard(card) {
     out.push("", `## Comments (${comments.length}, newest first)`);
     for (const a of comments) {
       const who = a.memberCreator?.fullName ?? "?";
-      out.push("", `**${who}**, ${a.date.slice(0, 16).replace("T", " ")}:`, a.data.text);
+      const edited = a.data.dateLastEdited ? ", edited" : "";
+      out.push("", `**${who}**, ${localDateTime(a.date)}${edited}  [${a.id}]:`, a.data.text);
     }
   }
   return out.join("\n");

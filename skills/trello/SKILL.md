@@ -30,7 +30,9 @@ or URL.
 ## Write (only when the user asked for it)
 
 ```bash
-trello comment <card> "Fixed in abc1234, ready for review"
+trello comment <card> "Fixed in abc1234, ready for review"   # or --file F (- reads stdin)
+trello edit-comment <card> last "New text"       # your newest comment, or its id from `trello card`
+trello delete-comment <card> <comment-id>        # only your own comments can be changed
 trello move <card> "Done"
 trello create "To Do" "Card title" --desc "Details"
 
@@ -71,7 +73,7 @@ name or the id.
    If it has image attachments (screenshots, mockups of screens), run
    `trello attachments <card>` and open the printed image files: they are
    often the real spec. Attachment URLs need auth, so never fetch them directly.
-2. Do not change cards (move, comment, create, edit, check items, labels,
+2. Do not change cards (move, comment, edit or delete comments, create, edit, check items, labels,
    due dates, members, attachments) unless the user asked you to.
 3. If a command fails with "credentials not found", tell the user to run
    `trello config` and fill in the .env it points to; never ask for the

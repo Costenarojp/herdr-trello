@@ -61,7 +61,9 @@ trello cards [--board B] [--list L]
 trello card <card>
 trello attachments <card>    # baixa as imagens (prints) e mostra os caminhos
 trello search "texto"
-trello comment <card> "texto"
+trello comment <card> "texto"                # ou --file arquivo.md (- lê o stdin)
+trello edit-comment <card> last "novo texto" # seu último comentário, ou o id que o `trello card` mostra
+trello delete-comment <card> <id>            # só os seus comentários
 trello move <card> "Done"
 trello create "To Do" "Título" --desc "Detalhes"
 trello edit <card> --name "Novo título" --desc "Nova descrição"   # ou --desc-file arquivo.md (- lê o stdin)
