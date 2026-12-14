@@ -51,6 +51,8 @@ Write:
                                  Set the due date (YYYY-MM-DD [HH:MM], local
                                  time) or clear it; --done/--undone alone
                                  only mark it complete or not
+  complete   <card>              Mark the card complete (with or without
+  incomplete <card>              a due date), or not complete
   assign   <card> <member|me>    Add a member to the card
   unassign <card> <member|me>    Remove a member
   attach  <card> <file|url>... [--name N]
@@ -401,7 +403,17 @@ async function main() {
       const c = await trello.updateCard(cardRef(ref), fields);
       print(opts.json, c, () => c.due
         ? `Due ${localDateTime(c.due)}${c.dueComplete ? " (done)" : ""}: "${c.name}".`
-        : `No due date: "${c.name}".`);
+        : `No due date${c.dueComplete ? ", complete" : ""}: "${c.name}".`);
+      break;
+    }
+
+    // Trello keeps "complete" in dueComplete, which works without a due date.
+    case "complete":
+    case "incomplete": {
+      const [ref] = rest;
+      if (!ref) throw new TrelloError(`Usage: trello ${command} <card>`);
+      const c = await trello.updateCard(cardRef(ref), { dueComplete: command === "complete" });
+      print(opts.json, c, () => `Marked ${c.dueComplete ? "complete" : "not complete"}: "${c.name}".`);
       break;
     }
 

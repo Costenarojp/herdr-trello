@@ -5,8 +5,9 @@ export function localDateTime(iso) {
   return new Date(iso).toLocaleString("sv").slice(0, 16);
 }
 
+// A card is complete when dueComplete is set, with or without a due date.
 export function formatDue(card) {
-  if (!card.due) return "";
+  if (!card.due) return card.dueComplete ? "  (complete)" : "";
   const date = localDateTime(card.due).slice(0, 10);
   return card.dueComplete ? `  (due ${date}, done)` : `  (due ${date})`;
 }
@@ -34,6 +35,7 @@ export function formatCard(card) {
   if (card.labels?.length) out.push(`Labels: ${card.labels.map((l) => l.name || l.color).join(", ")}`);
   if (card.members?.length) out.push(`Members: ${card.members.map((m) => `${m.fullName} (@${m.username})`).join(", ")}`);
   if (card.due) out.push(`Due: ${localDateTime(card.due)}${card.dueComplete ? " (done)" : ""}`);
+  else if (card.dueComplete) out.push("Complete");
 
   out.push("", "## Description", card.desc?.trim() || "(empty)");
 

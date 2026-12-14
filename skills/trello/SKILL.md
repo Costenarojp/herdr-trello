@@ -51,6 +51,7 @@ trello unlabel <card> "bug"
 
 trello due <card> 2026-12-20                     # or "2026-12-20 18:00", or none
 trello due <card> --done                         # or --undone
+trello complete <card>                           # mark the card complete (no due date needed); incomplete undoes it
 
 trello members                                   # the board's members
 trello assign <card> me                          # username, full name or me

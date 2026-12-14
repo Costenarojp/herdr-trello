@@ -73,6 +73,7 @@ trello check <card> "reproduzir"             # e uncheck
 trello labels                                # etiquetas do quadro
 trello label <card> "bug"                    # e unlabel; --color red cria a etiqueta que não existe
 trello due <card> 2026-12-20                 # ou "2026-12-20 18:00", none; --done / --undone
+trello complete <card>                       # marca o cartão como completo (mesmo sem prazo); incomplete desfaz
 trello members                               # membros do quadro
 trello assign <card> me                      # e unassign; username, nome ou me
 trello attach <card> print.png build.log     # envia arquivos; uma URL vira link; --name dá o nome
