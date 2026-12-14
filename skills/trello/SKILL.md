@@ -74,8 +74,19 @@ name or the id.
    If it has image attachments (screenshots, mockups of screens), run
    `trello attachments <card>` and open the printed image files: they are
    often the real spec. Attachment URLs need auth, so never fetch them directly.
-2. Do not change cards (move, comment, edit or delete comments, create, edit, check items, labels,
-   due dates, members, attachments) unless the user asked you to.
-3. If a command fails with "credentials not found", tell the user to run
-   `trello config` and fill in the .env it points to; never ask for the
-   token in the chat.
+2. Do not change cards (move, comment, edit or delete comments, create,
+   edit, check items, labels, due dates, members, attachments) unless the
+   user asked you to.
+3. If a command fails with "credentials not found", the user has not
+   connected Trello yet. Walk them through it one step at a time:
+   1. At https://trello.com/power-ups/admin, open their Power-Up, or create
+      one: "New", any name (e.g. Herdr), their Workspace, iframe URL left
+      empty, "Create".
+   2. In its "API key" tab, "Generate a new API key". Only the API key is
+      used; the secret stays private.
+   3. Run `trello login` in their own terminal (or click Account on the
+      Trello board in Herdr). It asks for the key, opens Trello's
+      authorize page ("Allow") and asks for the token.
+   Never ask for the API key or token in the chat, and never put them in
+   a command yourself. If they paste the token in the chat anyway, tell
+   them to revoke it in their Trello account settings and log in again.

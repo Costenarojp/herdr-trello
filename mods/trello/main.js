@@ -152,7 +152,7 @@ export default class TrelloView extends View {
       cx.timer.after(300, () => this.nameInput.focus());
       this.loading = false;
     } else if (this.role === "login") {
-      this.keyInput = InputState.new({ placeholder: "API key (32 caracteres)" });
+      this.keyInput = InputState.new({ placeholder: "API key (32 characters)" });
       this.tokenInput = InputState.new({ placeholder: "Token" });
       this.tokenInput.set_masked(true);
       this.tokenInput.on("submit", (_e, cx) => this.login(cx));
@@ -665,7 +665,7 @@ export default class TrelloView extends View {
     const step = (n, text) => div().pt(12).text_size(12.5).text_color(t.muted).whitespace_normal().child(`${n}. ${text}`);
     return v_flex().w_full().p(20).gap(6).bg(t.popover).text_color(t.foreground)
       .child(div().text_size(16).font_semibold().child("Connect to Trello"))
-      .child(step(1, "At trello.com/power-ups/admin, open (or create) a Power-Up and copy the key from its \"API key\" tab. The secret is not needed."))
+      .child(step(1, "At trello.com/power-ups/admin, open your Power-Up. No Power-Up yet? Click \"New\", name it (e.g. Herdr), pick your Workspace, leave the iframe URL empty and click \"Create\". In its \"API key\" tab, generate the key and paste it below. The secret is not needed: keep it private."))
       .child(h_flex().gap(8).child(div().flex_1().child(field(this.keyInput)))
         .child(button("powerups", "Open page", () => openUrl("https://trello.com/power-ups/admin"))))
       .child(step(2, "Generate the token, click \"Allow\" and paste it below."))

@@ -106,7 +106,8 @@ A Trello board inside Herdr: the lists of a board as columns of cards you can wo
 - **Installing:** Herdr hot-reloads files that really live in `mods/`. A junction or symlink to a git checkout is not watched, so copy the folder (`scripts/install-mod.mjs`).
 - **Attachment URLs:** they answer 401 in a browser, so always download with the header.
 - **`hc send` presses Enter:** the text goes in as the agent's next prompt.
-- **The `trello` CLI:** the agent prompt assumes it is on the agent's PATH (`bin/trello.js`). Without it, the agent still gets the card URL.
+- **The `trello` CLI:** the agent prompt assumes it is on the agent's PATH (`bin/trello.js`). Without it, the agent still gets the card URL. Installing it is step 6 of the setup below.
+- **Credentials:** nothing works before the setup below. Its keys come from a Trello Power-Up, which most people have never made.
 - **Limits:** 50 comments are shown per card. Archived lists and cards are not shown.
 
 ## Done when
@@ -119,3 +120,60 @@ A Trello board inside Herdr: the lists of a board as columns of cards you can wo
 - **Images:** a card with uploaded screenshots shows their thumbnails, and clicking one opens it large.
 - **Agents:** Send to agent → an agent types the card prompt into that agent's terminal and focuses it.
 - **Check:** `herdr-app check mods/trello` passes.
+
+## After adding it: walk the person through the setup
+
+The mod shows nothing until it is connected to a Trello account, and a
+first-time user does not know where the keys come from. After copying
+the mod and merging `keys.json`, guide the person through the steps
+below. Go one step at a time, in their language, and wait for them to
+finish each step before you give the next one.
+
+**Never ask for the API key or the token in the chat, and never type
+them yourself.** The person pastes them into the mod's "Connect to
+Trello" dialog, which checks them and saves them to
+`~/.config/herdr-trello/.env`. If they paste the token in the chat
+anyway, tell them to revoke it (Trello account settings →
+Applications/Power-Ups, "herdr Trello") and generate a new one.
+
+1. **Node 18+** (only for the optional `trello` CLI, step 6): check `node --version`.
+2. **A Trello Workspace.** The API key belongs to a Power-Up, and a Power-Up
+   needs a Workspace. Most accounts already have one. If theirs has none,
+   they create one on trello.com ("Create" → "Create Workspace").
+3. **Create a Power-Up.** At https://trello.com/power-ups/admin (signed in),
+   they click **New** and fill in the form:
+   - name: anything, e.g. `Herdr`;
+   - Workspace: theirs;
+   - Iframe connector URL: leave it empty;
+   - email, support contact and author: their own.
+   Then **Create**. If a Power-Up already exists there, they can reuse it.
+4. **Generate the API key.** In the Power-Up, they open the **API key** tab
+   and click **Generate a new API key**. They need only the **API key**
+   (32 characters, 0-9 and a-f). The **Secret** on the same page is not
+   used: tell them to keep it private and not to send it anywhere.
+5. **Connect the board.** Open the board with `herdr-app do mod.open --name trello`
+   (or `ctrl-alt-shift-t`). It shows **Connect to Trello**, and then they:
+   1. paste the API key in the first field;
+   2. click **Generate token**, which opens Trello's authorize page for
+      "herdr Trello" (read and write, no expiry);
+   3. click **Allow** and copy the token Trello shows;
+   4. paste the token in the second field and click **Connect**.
+   The boards load. To pick the board every new tab opens on, ask which
+   board they want and add `TRELLO_BOARD=<board name, shortLink or id>`
+   to `~/.config/herdr-trello/.env`. It is not a secret, so you can write it.
+6. **Optional: Trello for the agents in the terminals.** Ask if they want
+   it. The gallery copy holds only the mod, and the `trello` CLI and its
+   skill live in this repo:
+   ```bash
+   git clone https://github.com/Costenarojp/plugin-trello
+   cd plugin-trello && npm link          # puts `trello` on the PATH
+   ```
+   If `npm link` is not an option, add a `trello` shim to a folder on the
+   PATH that runs `node <clone>/bin/trello.js` with the arguments. For
+   Claude Code, copy `skills/trello` to `~/.claude/skills/trello`. Other
+   agents read `skills/trello/SKILL.md` as their instructions. The CLI
+   reads the same `.env`, so it needs no new login. Check it with
+   `trello config` (key and token "set") and `trello boards`.
+
+Done when the board lists their boards, and, if they set up step 6,
+`trello boards` in a terminal lists them too.

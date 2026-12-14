@@ -1,56 +1,104 @@
 # plugin-trello
 
-![Trello no Herdr](preview.png)
+![Trello in Herdr](preview.png)
 
-Trello dentro do [Herdr](https://herdr.dev) desktop, para você e para os agentes:
+Trello inside the [Herdr](https://herdr.dev) desktop app, for you and for your agents:
 
-- **Mod `trello`** (`mods/trello/`): o quadro como painel nativo do Herdr. Mostra as listas como colunas de cartões, com etiquetas, prazo, checklist, comentários e membros. Clicar num cartão abre a janela dele, onde dá para:
-  - mover o cartão de lista;
-  - renomear o cartão e editar a descrição;
-  - marcar itens de checklist;
-  - comentar e arquivar;
-  - **enviar o cartão para um agente** aberto (a interface do mod é em inglês).
+- **The `trello` mod** (`mods/trello/`): the board as a native Herdr pane. It shows the lists as columns of cards, with labels, due dates, checklists, comments and members. Clicking a card opens its dialog, where you can:
+  - move the card to another list;
+  - rename the card and edit its description;
+  - tick checklist items;
+  - comment and archive;
+  - **send the card to an open agent**.
 
-  O quadro se atualiza sozinho a cada minuto e logo depois de qualquer mudança.
-- **CLI `trello`** (`bin/trello.js`): o mesmo acesso pela linha de comando, usado pelos agentes nos terminais. A saída é texto legível ou `--json`.
-- **Skill `skills/trello/SKILL.md`**: ensina o agente a usar a CLI.
-- **Painel de terminal** (`src/board-pane.js`, `herdr-plugin.toml`): versão para o herdr TUI (herdrdev/herdr), que usa plugins em vez de mods.
+  The board refreshes itself every minute and right after any change.
+- **The `trello` CLI** (`bin/trello.js`): the same access from the command line, used by the agents in the terminals. It prints readable text, or `--json`.
+- **The skill** (`skills/trello/SKILL.md`): teaches the agent to use the CLI.
+- **A terminal pane** (`src/board-pane.js`, `herdr-plugin.toml`): a version for the herdr TUI (herdrdev/herdr), which uses plugins instead of mods.
 
-Requer Node 18 ou mais novo. Não tem dependências.
+Requires Node 18 or newer. No dependencies.
 
-## Credenciais
+## Installing
 
-Ficam em `~/.config/herdr-trello/.env` (`TRELLO_API_KEY`, `TRELLO_TOKEN`, opcional `TRELLO_BOARD`), e o mod e a CLI leem o mesmo arquivo. Variáveis de ambiente com esses nomes têm prioridade na CLI.
+### From the gallery (the easy way)
 
-Para criar o arquivo, use o botão **Account** do quadro ou `trello login`. Os dois pedem a **API key** (em https://trello.com/power-ups/admin, aba "API key" de um Power-Up; o "segredo" não é usado), abrem o navegador para autorizar e pedem o **token**.
+At herdr.dev/mods, open the **trello** mod and ask Herdr's agent to add it, for example: *"add the mod https://github.com/Costenarojp/plugin-trello"*.
 
-## Instalação
+The agent:
 
-Pela galeria (herdr.dev/mods): peça ao agente do Herdr para adicionar o mod deste repositório. Ele copia `mods/trello/` e junta o `keys.json` aos seus atalhos. O `RECIPE.md` descreve o mod para reconstruí-lo do zero.
+1. copies `mods/trello/` into your mods and merges `keys.json` into your shortcuts;
+2. tells you that the mod reaches the network (api.trello.com), runs programs (`curl`, the system's URL opener, `hc send`) and reads and writes `~/.config/herdr-trello/.env`;
+3. walks you through connecting your Trello account, one step at a time (see below);
+4. if you want, installs the `trello` CLI and the skill, so the agents in your terminals can use Trello too.
 
-À mão, a partir de um clone (rode de novo depois de cada mudança; o Herdr só recarrega arquivos que estão de fato em `mods/`, então uma junção ou symlink para o clone não funciona):
+The script it follows is the "After adding it" section of `RECIPE.md`. It never asks for the API key or the token in the chat: you paste both into the mod's own dialog.
+
+### Connecting your Trello account (step by step)
+
+Trello only opens its API to a **Power-Up** key. Making one is free and takes a minute:
+
+1. **Workspace:** a Power-Up needs a Trello Workspace. Almost every account already has one; if yours doesn't, create one at trello.com.
+2. **Power-Up:** open https://trello.com/power-ups/admin, click **New** and fill in:
+   - name: anything, for example `Herdr`;
+   - Workspace: yours;
+   - Iframe connector URL: leave it empty;
+   - email, support contact and author: your own.
+
+   Click **Create**. If you already have a Power-Up there, you can reuse it.
+3. **API key:** in the Power-Up, open the **API key** tab and click **Generate a new API key**. Copy the **API key** (32 characters, 0-9 and a-f). The **Secret** shown next to it is not used: don't share it with anyone.
+4. **Token:** open the board in Herdr (`Ctrl+Alt+Shift+T`) and click **Connect to Trello**:
+   1. paste the API key into the first field;
+   2. click **Generate token**: Trello opens the authorize page for "herdr Trello" (read and write, no expiry);
+   3. click **Allow** and copy the token it shows;
+   4. paste it into the second field and click **Connect**.
+
+   From a terminal, `trello login` does the same.
+
+Your boards show up. The credentials live in `~/.config/herdr-trello/.env` (`TRELLO_API_KEY`, `TRELLO_TOKEN`), a file of your own that both the mod and the CLI read. In the CLI, environment variables with these names take precedence.
+
+To pick the board every new tab opens on, add `TRELLO_BOARD=<board name, shortLink or id>` to that file.
+
+**The token gives read and write access to your Trello account: treat it like a password.** If it leaks (pasted in a chat, committed), revoke it in your Trello account settings, under applications, and connect again.
+
+### The `trello` CLI and the skill, for agents in terminals
+
+The gallery copies only the mod. The CLI and the skill live in this repository (Node 18 or newer, no dependencies):
 
 ```bash
-npm run install-mod     # copia mods/trello para ~/.config/herdr-app/mods/trello
-herdr-app check ~/.config/herdr-app/mods/trello
+git clone https://github.com/Costenarojp/plugin-trello
+cd plugin-trello
+npm link                 # puts the trello command on the PATH
+trello config            # should show the key and the token as "set"
+trello boards
 ```
 
-CLI `trello` para os agentes: ponha `bin/trello.js` no PATH, por exemplo com `npm link`, ou com um atalho numa pasta que já esteja no PATH:
+Without `npm link`, add a shim to a folder that is already on the PATH:
 
 ```bat
 :: trello.cmd
 @echo off
-node "C:\caminho\para\plugin-trello\bin\trello.js" %*
+node "C:\path\to\plugin-trello\bin\trello.js" %*
 ```
 
-Skill para o Claude Code: copie ou ligue `skills/trello` em `~/.claude/skills/trello`.
+Skill for Claude Code: copy or link `skills/trello` to `~/.claude/skills/trello`. Other agents can read `skills/trello/SKILL.md` as their instructions.
 
-## Uso
+### By hand, from a clone
 
-- Paleta de comandos (`Ctrl+Shift+P`): **Trello: open board in a tab** ou **Trello: peek at board** (abre por cima e fecha de novo com o mesmo comando).
-- Atalhos (no `keys.json` do Herdr): `Ctrl+Alt+T` abre o quadro numa aba nova, `Ctrl+Alt+Shift+T` mostra ou esconde o quadro por cima de tudo.
-- No quadro: clique no nome do quadro para trocar de quadro (cada aba guarda o seu; toda aba nova abre no `TRELLO_BOARD`). O filtro procura por nome, etiqueta ou membro, `‹ ›` move o cartão para a lista ao lado e `+ Add a card` cria um cartão.
-- Na janela do cartão: os prints aparecem como miniaturas (clique para ver grande ou abrir no visualizador); clique no título ou na descrição para editar, clique numa lista para mover o cartão, e clique nos itens da checklist para marcar. **Send to agent** escreve no terminal do agente escolhido um pedido para ler o cartão com `trello card <id>`.
+Run it again after every change. Herdr only reloads files that really live in `mods/`, so a junction or symlink to the clone doesn't work:
+
+```bash
+npm run install-mod     # copies mods/trello to ~/.config/herdr-app/mods/trello
+herdr-app check ~/.config/herdr-app/mods/trello
+```
+
+`RECIPE.md` describes the mod well enough to rebuild it from scratch.
+
+## Usage
+
+- Command palette (`Ctrl+Shift+P`): **Trello: open board in a tab** or **Trello: peek at board** (opens on top; the same command closes it).
+- Shortcuts (in Herdr's `keys.json`): `Ctrl+Alt+T` opens the board in a new tab, `Ctrl+Alt+Shift+T` shows or hides the board on top of everything.
+- On the board: click the board name to switch boards (each tab keeps its own; every new tab opens on `TRELLO_BOARD`). The filter searches by name, label or member, `‹ ›` moves a card to the next list and `+ Add a card` creates a card.
+- In the card dialog: screenshots show as thumbnails (click to see them large or open them in the viewer); click the title or the description to edit them, click a list to move the card there, and click checklist items to tick them. **Send to agent** types into the chosen agent's terminal a request to read the card with `trello card <id>`.
 
 CLI:
 
@@ -59,24 +107,24 @@ trello login
 trello boards
 trello cards [--board B] [--list L]
 trello card <card>
-trello attachments <card>    # baixa as imagens (prints) e mostra os caminhos
-trello search "texto"
-trello comment <card> "texto"                # ou --file arquivo.md (- lê o stdin)
-trello edit-comment <card> last "novo texto" # seu último comentário, ou o id que o `trello card` mostra
-trello delete-comment <card> <id>            # só os seus comentários
+trello attachments <card>    # downloads its images (screenshots) and prints their paths
+trello search "text"
+trello comment <card> "text"                 # or --file notes.md (- reads stdin)
+trello edit-comment <card> last "new text"   # your newest comment, or the id `trello card` shows
+trello delete-comment <card> <id>            # your own comments only
 trello move <card> "Done"
-trello create "To Do" "Título" --desc "Detalhes"
-trello edit <card> --name "Novo título" --desc "Nova descrição"   # ou --desc-file arquivo.md (- lê o stdin)
-trello checklist <card> "Passos" --item "Reproduzir" --item "Corrigir"
-trello add-item <card> "Escrever teste" [--checklist "Passos"]
-trello check <card> "reproduzir"             # e uncheck
-trello labels                                # etiquetas do quadro
-trello label <card> "bug"                    # e unlabel; --color red cria a etiqueta que não existe
-trello due <card> 2026-12-20                 # ou "2026-12-20 18:00", none; --done / --undone
-trello complete <card>                       # marca o cartão como completo (mesmo sem prazo); incomplete desfaz
-trello members                               # membros do quadro
-trello assign <card> me                      # e unassign; username, nome ou me
-trello attach <card> print.png build.log     # envia arquivos; uma URL vira link; --name dá o nome
+trello create "To Do" "Title" --desc "Details"
+trello edit <card> --name "New title" --desc "New description"   # or --desc-file notes.md (- reads stdin)
+trello checklist <card> "Steps" --item "Reproduce" --item "Fix"
+trello add-item <card> "Write a test" [--checklist "Steps"]
+trello check <card> "reproduce"              # and uncheck
+trello labels                                # the board's labels
+trello label <card> "bug"                    # and unlabel; --color red creates a missing label
+trello due <card> 2026-12-20                 # or "2026-12-20 18:00", none; --done / --undone
+trello complete <card>                       # marks the card complete (no due date needed); incomplete undoes it
+trello members                               # the board's members
+trello assign <card> me                      # and unassign; username, full name or me
+trello attach <card> screenshot.png build.log   # uploads files; a URL becomes a link; --name names it
 ```
 
-`<card>` é o shortLink (8 caracteres), o id ou a URL. `B` é o id, shortLink, URL ou nome do quadro. Listas, itens de checklist, etiquetas e membros podem ser o nome (ou parte dele) ou o id; se o nome bater com mais de um, o comando lista os candidatos.
+`<card>` is the shortLink (8 characters), the id or the URL. `B` is the board's id, shortLink, URL or name. Lists, checklist items, labels and members can be given by name (or part of it) or id; when a name matches more than one, the command lists the candidates.

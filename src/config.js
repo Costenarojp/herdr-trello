@@ -118,7 +118,12 @@ export function authorizeUrl(apiKey) {
 export function missingCredentialsMessage(files) {
   return [
     "Trello credentials not found.",
-    "Create a .env with:",
+    "",
+    "Easiest: run `trello login` in your own terminal, or click Account on the",
+    "Trello board in Herdr. Both explain where the API key and token come from.",
+    "Agents: ask the person to do this; never ask for the key or token in the chat.",
+    "",
+    "Or create a .env with:",
     "  TRELLO_API_KEY=...   (https://trello.com/power-ups/admin -> API key)",
     "  TRELLO_TOKEN=...     (the token link next to the API key)",
     "  TRELLO_BOARD=...     (optional: default board id, shortLink or name)",

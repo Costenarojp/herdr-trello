@@ -485,11 +485,17 @@ async function login(config, opts) {
   try {
     let apiKey = config.apiKey;
     if (!apiKey || opts.reset) {
-      console.log('API key: https://trello.com/power-ups/admin -> your Power-Up -> "API key" tab.');
+      console.log([
+        "1. Open https://trello.com/power-ups/admin (signed in to Trello).",
+        '   No Power-Up yet? Click "New", name it (e.g. Herdr), pick your Workspace,',
+        '   leave "Iframe connector URL" empty, fill in your email and click "Create".',
+        '2. In the Power-Up, open the "API key" tab and click "Generate a new API key".',
+        "   Copy the API key. The secret on that page is not needed: keep it private.",
+      ].join("\n"));
       apiKey = (await rl.question("API key: ")).trim();
       if (!isApiKey(apiKey)) throw new TrelloError("That is not an API key (32 hex characters).");
     }
-    console.log("\nOpen this URL, click Allow and paste the token it shows:\n" + authorizeUrl(apiKey) + "\n");
+    console.log("\n3. Open this URL, click \"Allow\" and paste the token Trello shows:\n" + authorizeUrl(apiKey) + "\n");
     const token = (await rl.question("Token: ")).trim();
     const me = await new Trello({ apiKey, token }).me();
     const file = saveConfig({ TRELLO_API_KEY: apiKey, TRELLO_TOKEN: token });
