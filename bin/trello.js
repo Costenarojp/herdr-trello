@@ -3,12 +3,12 @@
 // Run `trello help` for the commands.
 
 import { createInterface } from "node:readline/promises";
-import { mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, writeFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { loadConfig, saveConfig, isApiKey, authorizeUrl, missingCredentialsMessage } from "../src/config.js";
-import { Trello, TrelloError, cardRef, findList } from "../src/trello.js";
-import { formatCard, formatCardLine, formatDue } from "../src/format.js";
+import { Trello, TrelloError, cardRef, findList, findOne } from "../src/trello.js";
+import { formatCard, formatCardLine, formatDue, localDateTime } from "../src/format.js";
 
 const HELP = `trello: browse Trello boards, lists and cards
 
@@ -23,18 +23,45 @@ Read:
                                  Download the card's images (prints, screenshots)
                                  and print their local paths; --all: every file
   search <text> [--board B]      Search cards (Trello search syntax)
+  labels  [--board B]            Labels of a board
+  members [--board B]            Members of a board
 
 Write:
   comment <card> <text>          Add a comment to a card
   move    <card> <list>          Move a card to another list of its board
   create  <list> <name> [--board B] [--desc D]   Create a card
+  edit    <card> [--name N] [--desc D | --desc-file F]
+                                 Rename a card or replace its description
+                                 (F is a file, or - for stdin)
+  check   <card> <item> [--checklist C]   Mark a checklist item done
+  uncheck <card> <item> [--checklist C]   Mark it not done
+  checklist <card> <name> [--item X]...   Add a checklist (reuses one with
+                                 the same name) with the items given
+  add-item  <card> <text> [--checklist C] Add an item to a checklist (the
+                                 card's only one, or a new "Checklist")
+  label   <card> <label> [--color C]      Add a label; with --color, creates
+                                 it on the board when it does not exist
+  unlabel <card> <label>         Remove a label
+  due     <card> <date|none> [--done | --undone]
+                                 Set the due date (YYYY-MM-DD [HH:MM], local
+                                 time) or clear it; --done/--undone alone
+                                 only mark it complete or not
+  assign   <card> <member|me>    Add a member to the card
+  unassign <card> <member|me>    Remove a member
+  attach  <card> <file|url>... [--name N]
+                                 Upload files (screenshots, logs) or attach links
 
   login [--reset]                Set up credentials interactively
   config                         Show where credentials are read from
 
-<card> is a card shortLink, id or URL. <list> is a list name (or part of
-it) or id. B is a board id, shortLink, URL or name; it defaults to
-TRELLO_BOARD. --json prints the raw data instead of text.`;
+<card> is a card shortLink, id or URL. <list>, <item>, <label>, <member>
+and C are a name (or part of it, case-insensitive) or id; a label can
+also be its color, a member is a username or full name. B is a board id,
+shortLink, URL or name; it defaults to TRELLO_BOARD. --json prints the
+raw data instead of text.`;
+
+const FLAGS = new Set(["json", "help", "all", "reset", "done", "undone"]);
+const REPEATED = new Set(["item"]);
 
 function parseArgs(argv) {
   const args = [];
@@ -44,9 +71,10 @@ function parseArgs(argv) {
     if (a.startsWith("--")) {
       const name = a.slice(2);
       const next = argv[i + 1];
-      if (name === "json" || name === "help") opts[name] = true;
-      else if (next !== undefined) { opts[name] = next; i++; }
-      else opts[name] = true;
+      if (FLAGS.has(name)) opts[name] = true;
+      else if (next === undefined) throw new TrelloError(`--${name} needs a value`);
+      else if (REPEATED.has(name)) { (opts[name] ??= []).push(next); i++; }
+      else { opts[name] = next; i++; }
     } else {
       args.push(a);
     }
@@ -211,9 +239,188 @@ async function main() {
       break;
     }
 
+    case "labels": {
+      const b = await board();
+      const labels = await trello.boardLabels(b.id);
+      print(opts.json, labels, () => [`# ${b.name}`, ...labels.map((l) => `${l.id}  ${l.color ?? "(no color)"}  ${l.name || ""}`)].join("\n"));
+      break;
+    }
+
+    case "members": {
+      const b = await board();
+      const members = await trello.boardMembers(b.id);
+      print(opts.json, members, () => [`# ${b.name}`, ...members.map((m) => `${m.id}  @${m.username}  ${m.fullName}`)].join("\n"));
+      break;
+    }
+
+    case "edit": {
+      const [ref] = rest;
+      if (!ref) throw new TrelloError("Usage: trello edit <card> [--name N] [--desc D | --desc-file F]");
+      if (opts.desc !== undefined && opts["desc-file"] !== undefined) throw new TrelloError("Give --desc or --desc-file, not both.");
+      const fields = {};
+      if (opts.name !== undefined) {
+        if (!opts.name.trim()) throw new TrelloError("The card name cannot be empty.");
+        fields.name = opts.name;
+      }
+      if (opts.desc !== undefined) fields.desc = opts.desc;
+      if (opts["desc-file"] !== undefined) {
+        const f = opts["desc-file"];
+        fields.desc = readFileSync(f === "-" ? 0 : f, "utf8");
+      }
+      if (!Object.keys(fields).length) throw new TrelloError("Nothing to change: give --name, --desc or --desc-file.");
+      const c = await trello.updateCard(cardRef(ref), fields);
+      print(opts.json, c, () => `Updated ${Object.keys(fields).join(" and ")} of ${c.shortLink} "${c.name}".`);
+      break;
+    }
+
+    case "check":
+    case "uncheck": {
+      const [ref, ...words] = rest;
+      if (!ref || !words.length) throw new TrelloError(`Usage: trello ${command} <card> <item> [--checklist C]`);
+      const c = await trello.card(cardRef(ref));
+      const checklists = opts.checklist ? [findOne(c.checklists ?? [], opts.checklist, "Checklist")] : c.checklists ?? [];
+      const items = checklists.flatMap((cl) => cl.checkItems.map((i) => ({ ...i, checklist: cl.name })));
+      if (!items.length) throw new TrelloError(`"${c.name}" has no checklist items.`);
+      const item = findOne(items, words.join(" "), "Checklist item");
+      const done = command === "check";
+      const r = await trello.setCheckItem(c.id, item.id, done);
+      print(opts.json, r, () => `[${done ? "x" : " "}] ${item.name}  (${item.checklist}, "${c.name}")`);
+      break;
+    }
+
+    case "checklist": {
+      const [ref, ...words] = rest;
+      const name = words.join(" ");
+      if (!ref || !name) throw new TrelloError("Usage: trello checklist <card> <name> [--item X]...");
+      const c = await trello.card(cardRef(ref));
+      const existing = (c.checklists ?? []).find((cl) => cl.name.toLowerCase() === name.toLowerCase());
+      const cl = existing ?? await trello.addChecklist(c.id, name);
+      const added = [];
+      for (const text of opts.item ?? []) added.push(await trello.addCheckItem(cl.id, text));
+      print(opts.json, { checklist: cl, added }, () => [
+        `${existing ? "Using" : "Created"} checklist "${cl.name}" on "${c.name}".`,
+        ...added.map((i) => `- [ ] ${i.name}`),
+      ].join("\n"));
+      break;
+    }
+
+    case "add-item": {
+      const [ref, ...words] = rest;
+      const text = words.join(" ");
+      if (!ref || !text) throw new TrelloError("Usage: trello add-item <card> <text> [--checklist C]");
+      const c = await trello.card(cardRef(ref));
+      const checklists = c.checklists ?? [];
+      let cl;
+      if (opts.checklist) cl = findOne(checklists, opts.checklist, "Checklist");
+      else if (checklists.length === 1) cl = checklists[0];
+      else if (!checklists.length) cl = await trello.addChecklist(c.id, "Checklist");
+      else throw new TrelloError(`"${c.name}" has ${checklists.length} checklists; pick one with --checklist:\n${checklists.map((x) => "  " + x.name).join("\n")}`);
+      const item = await trello.addCheckItem(cl.id, text);
+      print(opts.json, item, () => `- [ ] ${item.name}  (added to "${cl.name}" on "${c.name}")`);
+      break;
+    }
+
+    case "label":
+    case "unlabel": {
+      const [ref, ...words] = rest;
+      const wanted = words.join(" ");
+      if (!ref || !wanted) throw new TrelloError(`Usage: trello ${command} <card> <label>`);
+      const c = await trello.card(cardRef(ref));
+      const labelName = (l) => l.name || l.color;
+      if (command === "unlabel") {
+        const l = findOne(c.labels ?? [], wanted, "Label on the card", labelName);
+        await trello.removeLabel(c.id, l.id);
+        print(opts.json, l, () => `Removed label "${labelName(l)}" from "${c.name}".`);
+        break;
+      }
+      const boardLabels = await trello.boardLabels(c.idBoard);
+      let l;
+      try {
+        l = findOne(boardLabels, wanted, "Label", labelName);
+      } catch (e) {
+        if (!opts.color || !/not found/.test(e.message)) throw e;
+        l = await trello.createLabel(c.idBoard, wanted, opts.color);
+      }
+      if ((c.idLabels ?? []).includes(l.id)) {
+        print(opts.json, l, () => `"${c.name}" already has label "${labelName(l)}".`);
+        break;
+      }
+      await trello.addLabel(c.id, l.id);
+      print(opts.json, l, () => `Added label "${labelName(l)}" to "${c.name}".`);
+      break;
+    }
+
+    case "due": {
+      const [ref, ...words] = rest;
+      if (!ref || (!words.length && !opts.done && !opts.undone)) {
+        throw new TrelloError("Usage: trello due <card> <YYYY-MM-DD [HH:MM]|none> [--done | --undone]");
+      }
+      if (opts.done && opts.undone) throw new TrelloError("Give --done or --undone, not both.");
+      const fields = {};
+      if (words.length) fields.due = parseDue(words.join(" "));
+      if (opts.done) fields.dueComplete = true;
+      if (opts.undone) fields.dueComplete = false;
+      const c = await trello.updateCard(cardRef(ref), fields);
+      print(opts.json, c, () => c.due
+        ? `Due ${localDateTime(c.due)}${c.dueComplete ? " (done)" : ""}: "${c.name}".`
+        : `No due date: "${c.name}".`);
+      break;
+    }
+
+    case "assign":
+    case "unassign": {
+      const [ref, ...words] = rest;
+      const wanted = words.join(" ").replace(/^@/, "");
+      if (!ref || !wanted) throw new TrelloError(`Usage: trello ${command} <card> <member|me>`);
+      const c = await trello.card(cardRef(ref));
+      let m;
+      if (wanted.toLowerCase() === "me") m = await trello.me();
+      else {
+        const pool = command === "assign" ? await trello.boardMembers(c.idBoard) : c.members ?? [];
+        m = pool.find((x) => x.username.toLowerCase() === wanted.toLowerCase())
+          ?? findOne(pool, wanted, command === "assign" ? "Board member" : "Member on the card", (x) => x.fullName);
+      }
+      const on = (c.idMembers ?? []).includes(m.id);
+      if (command === "assign" && on) { print(opts.json, m, () => `@${m.username} is already on "${c.name}".`); break; }
+      if (command === "unassign" && !on) { print(opts.json, m, () => `@${m.username} is not on "${c.name}".`); break; }
+      if (command === "assign") await trello.addMember(c.id, m.id);
+      else await trello.removeMember(c.id, m.id);
+      print(opts.json, m, () => `${command === "assign" ? "Added" : "Removed"} @${m.username} ${command === "assign" ? "to" : "from"} "${c.name}".`);
+      break;
+    }
+
+    case "attach": {
+      const [ref, ...targets] = rest;
+      if (!ref || !targets.length) throw new TrelloError("Usage: trello attach <card> <file|url>... [--name N]");
+      if (opts.name && targets.length > 1) throw new TrelloError("--name only works with a single file or URL.");
+      for (const t of targets) {
+        if (!/^https?:\/\//i.test(t) && !(existsSync(t) && statSync(t).isFile())) throw new TrelloError(`File not found: ${t}`);
+      }
+      const c = await trello.card(cardRef(ref));
+      const out = [];
+      for (const t of targets) {
+        out.push(/^https?:\/\//i.test(t) ? await trello.attachUrl(c.id, t, opts.name) : await trello.attachFile(c.id, t, opts.name));
+      }
+      print(opts.json, out, () => [`Attached to "${c.name}":`, ...out.map((a) => `- ${a.name}`)].join("\n"));
+      break;
+    }
+
     default:
       throw new TrelloError(`Unknown command: ${command}\n\n${HELP}`);
   }
+}
+
+// "none" clears the date; a date alone is noon local time, so it stays on
+// the same day in every time zone near the user's.
+function parseDue(text) {
+  const t = text.trim();
+  if (/^(none|clear|null|-)$/i.test(t)) return "null";
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(t);
+  if (!m) throw new TrelloError(`Bad date: ${t} (use YYYY-MM-DD or "YYYY-MM-DD HH:MM", or none)`);
+  const [, y, mo, d, h = "12", mi = "00"] = m;
+  const date = new Date(+y, +mo - 1, +d, +h, +mi);
+  if (date.getMonth() !== +mo - 1 || date.getDate() !== +d || +h > 23 || +mi > 59) throw new TrelloError(`Bad date: ${t}`);
+  return date.toISOString();
 }
 
 async function login(config, opts) {

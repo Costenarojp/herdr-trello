@@ -1,8 +1,13 @@
 // Plain-text rendering of Trello objects, shared by the CLI and the pane.
 
+// Local "YYYY-MM-DD HH:MM", the format `trello due` takes.
+export function localDateTime(iso) {
+  return new Date(iso).toLocaleString("sv").slice(0, 16);
+}
+
 export function formatDue(card) {
   if (!card.due) return "";
-  const date = new Date(card.due).toISOString().slice(0, 10);
+  const date = localDateTime(card.due).slice(0, 10);
   return card.dueComplete ? `  (due ${date}, done)` : `  (due ${date})`;
 }
 
@@ -28,7 +33,7 @@ export function formatCard(card) {
   ];
   if (card.labels?.length) out.push(`Labels: ${card.labels.map((l) => l.name || l.color).join(", ")}`);
   if (card.members?.length) out.push(`Members: ${card.members.map((m) => `${m.fullName} (@${m.username})`).join(", ")}`);
-  if (card.due) out.push(`Due: ${new Date(card.due).toISOString().slice(0, 16).replace("T", " ")}${card.dueComplete ? " (done)" : ""}`);
+  if (card.due) out.push(`Due: ${localDateTime(card.due)}${card.dueComplete ? " (done)" : ""}`);
 
   out.push("", "## Description", card.desc?.trim() || "(empty)");
 

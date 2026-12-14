@@ -64,6 +64,16 @@ trello search "texto"
 trello comment <card> "texto"
 trello move <card> "Done"
 trello create "To Do" "Título" --desc "Detalhes"
+trello edit <card> --name "Novo título" --desc "Nova descrição"   # ou --desc-file arquivo.md (- lê o stdin)
+trello checklist <card> "Passos" --item "Reproduzir" --item "Corrigir"
+trello add-item <card> "Escrever teste" [--checklist "Passos"]
+trello check <card> "reproduzir"             # e uncheck
+trello labels                                # etiquetas do quadro
+trello label <card> "bug"                    # e unlabel; --color red cria a etiqueta que não existe
+trello due <card> 2026-12-20                 # ou "2026-12-20 18:00", none; --done / --undone
+trello members                               # membros do quadro
+trello assign <card> me                      # e unassign; username, nome ou me
+trello attach <card> print.png build.log     # envia arquivos; uma URL vira link; --name dá o nome
 ```
 
-`<card>` é o shortLink (8 caracteres), o id ou a URL. `B` é o id, shortLink, URL ou nome do quadro.
+`<card>` é o shortLink (8 caracteres), o id ou a URL. `B` é o id, shortLink, URL ou nome do quadro. Listas, itens de checklist, etiquetas e membros podem ser o nome (ou parte dele) ou o id; se o nome bater com mais de um, o comando lista os candidatos.

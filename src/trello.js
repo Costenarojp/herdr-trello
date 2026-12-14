@@ -1,7 +1,18 @@
 // Minimal Trello REST client (https://developer.atlassian.com/cloud/trello/rest/).
 // Uses the global fetch of Node 18+, no dependencies.
 
-const BASE = "https://api.trello.com/1";
+import { readFileSync } from "node:fs";
+import { basename, extname } from "node:path";
+
+// TRELLO_API_BASE points the client at a fake API in tests.
+const BASE = process.env.TRELLO_API_BASE ?? "https://api.trello.com/1";
+
+const MIME = {
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+  ".webp": "image/webp", ".bmp": "image/bmp", ".svg": "image/svg+xml", ".pdf": "application/pdf",
+  ".txt": "text/plain", ".md": "text/markdown", ".log": "text/plain", ".json": "application/json",
+  ".html": "text/html", ".csv": "text/csv", ".zip": "application/zip",
+};
 
 export class TrelloError extends Error {
   constructor(message, status) {
@@ -16,7 +27,7 @@ export class Trello {
     this.token = token;
   }
 
-  async request(method, path, params = {}) {
+  async request(method, path, params = {}, body) {
     const url = new URL(BASE + path);
     for (const [k, v] of Object.entries(params)) {
       if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
@@ -24,11 +35,15 @@ export class Trello {
     url.searchParams.set("key", this.apiKey);
     url.searchParams.set("token", this.token);
 
-    const res = await fetch(url, { method, headers: { Accept: "application/json" } });
+    const res = await fetch(url, { method, body, headers: { Accept: "application/json" } });
     const text = await res.text();
     if (!res.ok) {
       // Trello answers plain text errors ("invalid token", "board not found").
-      throw new TrelloError(`Trello ${res.status}: ${text.trim() || res.statusText}`, res.status);
+      // Some errors echo the request URL, credentials included: mask them.
+      const message = (text.trim() || res.statusText)
+        .replaceAll(this.apiKey, "***").replaceAll(this.token, "***")
+        .replace(/([?&](?:key|token)=)[^&\s"]+/g, "$1***");
+      throw new TrelloError(`Trello ${res.status}: ${message}`, res.status);
     }
     return text ? JSON.parse(text) : null;
   }
@@ -36,6 +51,7 @@ export class Trello {
   get(path, params) { return this.request("GET", path, params); }
   post(path, params) { return this.request("POST", path, params); }
   put(path, params) { return this.request("PUT", path, params); }
+  del(path, params) { return this.request("DELETE", path, params); }
 
   boards() {
     return this.get("/members/me/boards", { filter: "open", fields: "name,shortLink,url,desc" });
@@ -76,7 +92,7 @@ export class Trello {
 
   card(cardRef) {
     return this.get(`/cards/${cardRef}`, {
-      fields: "name,desc,idList,idBoard,due,dueComplete,labels,shortLink,url,dateLastActivity",
+      fields: "name,desc,idList,idBoard,due,dueComplete,labels,idLabels,idMembers,shortLink,url,dateLastActivity",
       list: true,
       list_fields: "name",
       board: true,
@@ -126,6 +142,57 @@ export class Trello {
     });
   }
 
+  addChecklist(cardId, name) {
+    return this.post("/checklists", { idCard: cardId, name });
+  }
+
+  addCheckItem(checklistId, name) {
+    return this.post(`/checklists/${checklistId}/checkItems`, { name, pos: "bottom" });
+  }
+
+  boardLabels(boardId) {
+    return this.get(`/boards/${boardId}/labels`, { fields: "name,color", limit: 1000 });
+  }
+
+  createLabel(boardId, name, color) {
+    return this.post("/labels", { idBoard: boardId, name, color });
+  }
+
+  addLabel(cardId, labelId) {
+    return this.post(`/cards/${cardId}/idLabels`, { value: labelId });
+  }
+
+  removeLabel(cardId, labelId) {
+    return this.del(`/cards/${cardId}/idLabels/${labelId}`);
+  }
+
+  boardMembers(boardId) {
+    return this.get(`/boards/${boardId}/members`, { fields: "fullName,username" });
+  }
+
+  addMember(cardId, memberId) {
+    return this.post(`/cards/${cardId}/idMembers`, { value: memberId });
+  }
+
+  removeMember(cardId, memberId) {
+    return this.del(`/cards/${cardId}/idMembers/${memberId}`);
+  }
+
+  // Uploads a local file (multipart), so Trello keeps a copy and previews images.
+  attachFile(cardId, path, name) {
+    const fileName = name ?? basename(path);
+    const type = MIME[extname(path).toLowerCase()] ?? "application/octet-stream";
+    const form = new FormData();
+    form.append("file", new Blob([readFileSync(path)], { type }), fileName);
+    form.append("name", fileName);
+    form.append("mimeType", type);
+    return this.request("POST", `/cards/${cardId}/attachments`, {}, form);
+  }
+
+  attachUrl(cardId, url, name) {
+    return this.post(`/cards/${cardId}/attachments`, { url, name });
+  }
+
   attachments(cardRef) {
     return this.get(`/cards/${cardRef}/attachments`, { fields: "name,url,mimeType,isUpload,bytes,date" });
   }
@@ -147,7 +214,24 @@ export class Trello {
 // Card short reference: shortLink, id, or a card URL.
 export function cardRef(ref) {
   const m = /trello\.com\/c\/([A-Za-z0-9]+)/.exec(ref);
-  return m ? m[1] : ref;
+  const key = m ? m[1] : ref;
+  if (!/^[A-Za-z0-9]+$/.test(key)) throw new TrelloError(`Not a card shortLink, id or URL: ${ref}`);
+  return key;
+}
+
+// Finds one item by id, exact name or part of the name (case-insensitive).
+// Throws, listing the candidates, when nothing or more than one item matches.
+export function findOne(items, ref, what, nameOf = (x) => x.name) {
+  const byId = items.find((x) => x.id === ref);
+  if (byId) return byId;
+  const wanted = ref.toLowerCase();
+  const name = (x) => (nameOf(x) ?? "").toLowerCase();
+  const exact = items.filter((x) => name(x) === wanted);
+  const matches = exact.length ? exact : items.filter((x) => name(x).includes(wanted));
+  if (matches.length === 1) return matches[0];
+  const show = (xs) => xs.map((x) => `  ${nameOf(x) || "(no name)"}  ${x.id}`).join("\n") || "  (none)";
+  if (!matches.length) throw new TrelloError(`${what} not found: ${ref}\nAvailable:\n${show(items)}`);
+  throw new TrelloError(`"${ref}" matches more than one ${what.toLowerCase()}:\n${show(matches)}\nGive more of the name or the id.`);
 }
 
 export function findList(lists, ref) {

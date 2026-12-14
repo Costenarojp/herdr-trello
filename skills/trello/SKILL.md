@@ -1,6 +1,6 @@
 ---
 name: trello
-description: Read and update the team's Trello boards (boards, lists/columns, cards, comments) with the `trello` CLI. Use when the user mentions Trello, the board ("quadro"), a column or list ("coluna", "lista"), a card ("cartão"), or asks what to work on next.
+description: Read and update the team's Trello boards (boards, lists/columns, cards, comments, checklists, labels, due dates, members, attachments) with the `trello` CLI. Use when the user mentions Trello, the board ("quadro"), a column or list ("coluna", "lista"), a card ("cartão"), or asks what to work on next.
 ---
 
 # Trello
@@ -33,7 +33,36 @@ or URL.
 trello comment <card> "Fixed in abc1234, ready for review"
 trello move <card> "Done"
 trello create "To Do" "Card title" --desc "Details"
+
+trello edit <card> --name "New title"            # rename
+trello edit <card> --desc "New description"      # replaces the whole description
+trello edit <card> --desc-file notes.md          # long/multi-line text (- reads stdin)
+
+trello checklist <card> "Steps" --item "Reproduce" --item "Fix"   # reuses a checklist with that name
+trello add-item <card> "Write test" [--checklist "Steps"]
+trello check <card> "reproduce"                  # item name, part of it, or id
+trello uncheck <card> "reproduce"
+
+trello labels                                    # the board's labels
+trello label <card> "bug"                        # name or color; --color red creates a missing one
+trello unlabel <card> "bug"
+
+trello due <card> 2026-12-20                     # or "2026-12-20 18:00", or none
+trello due <card> --done                         # or --undone
+
+trello members                                   # the board's members
+trello assign <card> me                          # username, full name or me
+trello unassign <card> me
+
+trello attach <card> result.png build.log        # uploads files
+trello attach <card> https://github.com/o/r/pull/1 --name "PR"   # attaches a link
 ```
+
+`edit --desc` replaces the description: to add to it, read it with
+`trello card <card> --json`, change the text and send it whole.
+When a name matches more than one item, label or member, the command
+fails and lists the candidates with their ids: retry with more of the
+name or the id.
 
 ## Workflow
 
@@ -42,7 +71,8 @@ trello create "To Do" "Card title" --desc "Details"
    If it has image attachments (screenshots, mockups of screens), run
    `trello attachments <card>` and open the printed image files: they are
    often the real spec. Attachment URLs need auth, so never fetch them directly.
-2. Do not move, comment on or create cards unless the user asked you to.
+2. Do not change cards (move, comment, create, edit, check items, labels,
+   due dates, members, attachments) unless the user asked you to.
 3. If a command fails with "credentials not found", tell the user to run
    `trello config` and fill in the .env it points to; never ask for the
    token in the chat.
