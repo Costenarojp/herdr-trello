@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync, existsSync, readFileSync, statSync } from "no
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { loadConfig, saveConfig, isApiKey, authorizeUrl, missingCredentialsMessage } from "../src/config.js";
-import { Trello, TrelloError, cardRef, findList, findOne } from "../src/trello.js";
+import { Trello, TrelloError, cardRef, findList, findOne, parseDue } from "../src/trello.js";
 import { formatCard, formatCardLine, formatDue, localDateTime } from "../src/format.js";
 
 const HELP = `trello: browse Trello boards, lists and cards
@@ -465,19 +465,6 @@ function textArg(words, opts) {
   if (opts.file !== undefined && words.length) throw new TrelloError("Give the text or --file, not both.");
   if (opts.file !== undefined) return readFileSync(opts.file === "-" ? 0 : opts.file, "utf8").trim();
   return words.join(" ");
-}
-
-// "none" clears the date; a date alone is noon local time, so it stays on
-// the same day in every time zone near the user's.
-function parseDue(text) {
-  const t = text.trim();
-  if (/^(none|clear|null|-)$/i.test(t)) return "null";
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(t);
-  if (!m) throw new TrelloError(`Bad date: ${t} (use YYYY-MM-DD or "YYYY-MM-DD HH:MM", or none)`);
-  const [, y, mo, d, h = "12", mi = "00"] = m;
-  const date = new Date(+y, +mo - 1, +d, +h, +mi);
-  if (date.getMonth() !== +mo - 1 || date.getDate() !== +d || +h > 23 || +mi > 59) throw new TrelloError(`Bad date: ${t}`);
-  return date.toISOString();
 }
 
 async function login(config, opts) {

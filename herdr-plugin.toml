@@ -1,17 +1,18 @@
 id = "trello"
 name = "Trello"
-version = "0.1.0"
+version = "0.2.0"
 min_herdr_version = "0.9.0"
-description = "Browse Trello boards, lists and cards from herdr, for you and your agents"
+description = "Trello boards in herdr: lists as columns, cards you can work on, and cards sent to your agents"
 platforms = ["linux", "macos", "windows"]
 
-# Board viewer: columns = lists, rows = cards.
+# The board: one column per list, two-line card tiles, and a card view.
 [[panes]]
 id = "board"
 title = "Trello board"
 placement = "overlay"
 command = ["node", "src/board-pane.js"]
 
+# Opens the board pane; bind it to a key as the plugin action trello.open-board.
 [[actions]]
 id = "open-board"
 title = "Open Trello board"

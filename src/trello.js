@@ -84,7 +84,7 @@ export class Trello {
   cards(boardId) {
     return this.get(`/boards/${boardId}/cards`, {
       filter: "open",
-      fields: "name,idList,due,dueComplete,labels,idMembers,shortLink,url,pos,dateLastActivity",
+      fields: "name,idList,idBoard,due,dueComplete,labels,idLabels,idMembers,shortLink,url,pos,dateLastActivity,badges",
       members: true,
       member_fields: "fullName,username",
     });
@@ -225,6 +225,20 @@ export function cardRef(ref) {
   const key = m ? m[1] : ref;
   if (!/^[A-Za-z0-9]+$/.test(key)) throw new TrelloError(`Not a card shortLink, id or URL: ${ref}`);
   return key;
+}
+
+// Due date for PUT /cards: "YYYY-MM-DD [HH:MM]" in local time, or none to
+// clear it. A date alone is noon local time, so it stays on the same day in
+// every time zone near the user's.
+export function parseDue(text) {
+  const t = text.trim();
+  if (/^(none|clear|null|-)$/i.test(t)) return "null";
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(t);
+  if (!m) throw new TrelloError(`Bad date: ${t} (use YYYY-MM-DD or "YYYY-MM-DD HH:MM", or none)`);
+  const [, y, mo, d, h = "12", mi = "00"] = m;
+  const date = new Date(+y, +mo - 1, +d, +h, +mi);
+  if (date.getMonth() !== +mo - 1 || date.getDate() !== +d || +h > 23 || +mi > 59) throw new TrelloError(`Bad date: ${t}`);
+  return date.toISOString();
 }
 
 // Finds one item by id, exact name or part of the name (case-insensitive).

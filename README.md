@@ -14,7 +14,7 @@ Trello inside the [Herdr](https://herdr.dev) desktop app, for you and for your a
   The board refreshes itself every minute and right after any change.
 - **The `trello` CLI** (`bin/trello.js`): the same access from the command line, used by the agents in the terminals. It prints readable text, or `--json`.
 - **The skill** (`skills/trello/SKILL.md`): teaches the agent to use the CLI.
-- **A terminal pane** (`src/board-pane.js`, `herdr-plugin.toml`): a version for the herdr TUI (herdrdev/herdr), which uses plugins instead of mods.
+- **A terminal pane** (`src/board-pane.js`, `herdr-plugin.toml`): the board for the herdr terminal app (herdrdev/herdr), which uses plugins instead of mods. See [The terminal pane](#the-terminal-pane-herdr-tui).
 
 Requires Node 18 or newer. No dependencies.
 
@@ -128,3 +128,48 @@ trello attach <card> screenshot.png build.log   # uploads files; a URL becomes a
 ```
 
 `<card>` is the shortLink (8 characters), the id or the URL. `B` is the board's id, shortLink, URL or name. Lists, checklist items, labels and members can be given by name (or part of it) or id; when a name matches more than one, the command lists the candidates.
+
+## The terminal pane (herdr TUI)
+
+For the herdr terminal app ([herdrdev/herdr](https://github.com/herdrdev/herdr)), the board is a plugin pane drawn in the terminal:
+
+- every list is a column, and each card is a two-line tile: its labels as colored dots and its name, then its badges (due date, in red when overdue and green when done, checklist progress, comments, attachments, description) and its members' initials;
+- Enter opens the card: labels, due date, members, the description, checklists with a progress bar, attachments and comments;
+- from the board or the card you can move, rename, comment, mark complete, archive and **send the card to an agent** (it picks one from `herdr agent list` and prompts it to read the card with `trello card`);
+- in the card you also edit the description in your editor (`$VISUAL`, `$EDITOR`, else Notepad on Windows and nano or vi elsewhere), tick and add checklist items, add and remove labels and members, set the due date and open attachments (images are downloaded first, as `trello attachments` does);
+- the board reloads every minute, and without credentials it walks you through connecting your account, like the mod.
+
+Install it:
+
+```bash
+herdr plugin install Costenarojp/plugin-trello      # or, from a clone: herdr plugin link <path to the clone>
+```
+
+Open it with `herdr plugin pane open --plugin trello --entrypoint board`, or bind a key to it in herdr's `config.toml` (`~/.config/herdr/config.toml`, `%APPDATA%\herdr\config.toml` on Windows) and run `herdr server reload-config`:
+
+```toml
+[[keys.command]]
+key = "prefix+t"
+type = "plugin_action"
+command = "trello.open-board"
+description = "Trello board"
+```
+
+Keys (`?` or F1 shows them in the pane):
+
+| Board | | Card | |
+|---|---|---|---|
+| `←→↑↓` / `hjkl` | pick a list and a card | `↑↓` `PgUp` `PgDn` | scroll |
+| `Enter` | open the card | `d` | edit the description |
+| `<` `>` | move to the next list | `t` / `+` | tick / add a checklist item |
+| `m` | move to a list… | `l` / `u` | labels / members |
+| `n` | new card | `D` | due date |
+| `c` / `e` | comment / rename | `f` | open an attachment |
+| `x` | mark complete | `c` `e` `m` `x` `s` `a` | as on the board |
+| `s` | send to an agent | `o` | open in the browser |
+| `a` | archive | `r` | reload |
+| `/` | filter (`Esc` clears) | `Esc` | back to the board |
+| `b` / `r` / `o` | boards / reload / browser | | |
+| `L` / `q` | connect an account / quit | | |
+
+The pane is tested in a real terminal (navigation, the card view, the filter, the board picker, the help), but not yet inside herdr itself.
